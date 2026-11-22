@@ -1,0 +1,81 @@
+-- 01_schema.sql | Owner: SQL-1
+-- Schema: composite type, array, inheritance, 3NF tables, constraints
+
+CREATE TYPE address_t AS (street TEXT, city TEXT, zip TEXT);
+
+CREATE TABLE branch (
+  branch_id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE,
+  city TEXT NOT NULL
+);
+
+CREATE TABLE category (
+  category_id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE title (
+  title_id SERIAL PRIMARY KEY,
+  isbn TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  category_id INT NOT NULL REFERENCES category,
+  tags TEXT[] NOT NULL DEFAULT '{}'          -- array column
+);
+
+CREATE TABLE copy (
+  copy_id SERIAL PRIMARY KEY,
+  title_id INT NOT NULL REFERENCES title,
+  branch_id INT NOT NULL REFERENCES branch,
+  status TEXT NOT NULL DEFAULT 'available'
+    CHECK (status IN ('available','borrowed','lost'))
+);
+
+-- Inheritance: person -> member / librarian
+-- NB: PK/UNIQUE/FK are NOT inherited, so we redeclare them in each child.
+CREATE SEQUENCE person_id_seq;
+
+CREATE TABLE person (
+  person_id INT NOT NULL DEFAULT nextval('person_id_seq'),
+  full_name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  address address_t                           -- composite column
+);
+
+CREATE TABLE member (
+  joined_on DATE NOT NULL DEFAULT CURRENT_DATE,
+  PRIMARY KEY (person_id),
+  UNIQUE (email)
+) INHERITS (person);
+
+CREATE TABLE librarian (
+  branch_id INT NOT NULL REFERENCES branch,
+  hired_on DATE NOT NULL DEFAULT CURRENT_DATE,
+  PRIMARY KEY (person_id),
+  UNIQUE (email)
+) INHERITS (person);
+
+-- Main event table
+CREATE TABLE loan (
+  loan_id BIGSERIAL PRIMARY KEY,
+  member_id INT NOT NULL REFERENCES member(person_id),
+  copy_id INT NOT NULL REFERENCES copy,
+  borrowed_on DATE NOT NULL,
+  due_on DATE NOT NULL,
+  returned_on DATE,
+  CHECK (due_on >= borrowed_on),
+  CHECK (returned_on IS NULL OR returned_on >= borrowed_on)
+);
+
+-- Safety net: a copy can have only one active loan
+CREATE UNIQUE INDEX uq_one_active_loan_per_copy
+  ON loan(copy_id) WHERE returned_on IS NULL;
+
+CREATE TABLE audit_log (
+  audit_id BIGSERIAL PRIMARY KEY,
+  table_name TEXT NOT NULL,
+  operation TEXT NOT NULL,
+  row_id BIGINT,
+  changed_by TEXT NOT NULL DEFAULT current_user,
+  changed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  details JSONB
+);

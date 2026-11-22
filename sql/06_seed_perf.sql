@@ -1,0 +1,37 @@
+-- 06_seed_perf.sql | Owner: NoSQL-3
+-- Reference rows + volume via generate_series (~500k loans)
+
+INSERT INTO branch(name, city)
+SELECT 'Branch '||g, 'Constantine' FROM generate_series(1,10) g;
+
+INSERT INTO category(name)
+SELECT 'Category '||g FROM generate_series(1,20) g;
+
+INSERT INTO title(isbn, name, category_id, tags)
+SELECT 'ISBN-'||g, 'Book '||g, 1 + (g % 20),
+       ARRAY[(ARRAY['novel','science','history','kids','poetry','tech'])[1 + g % 6],
+             (ARRAY['classic','new','award','popular'])[1 + g % 4]]
+FROM generate_series(1,2000) g;
+
+INSERT INTO copy(title_id, branch_id)
+SELECT 1 + (g % 2000), 1 + (g % 10) FROM generate_series(1,5000) g;
+
+INSERT INTO member(full_name, email, address)
+SELECT 'Member '||g, 'member'||g||'@x.dz',
+       ROW('Rue '||g, 'Constantine', '25000')::address_t
+FROM generate_series(1,1000) g;
+
+-- Disable audit trigger during bulk load (otherwise 500k extra rows)
+ALTER TABLE loan DISABLE TRIGGER loan_audit;
+
+WITH m AS (SELECT array_agg(person_id) a FROM member),
+     c AS (SELECT array_agg(copy_id)  a FROM copy)
+INSERT INTO loan(member_id, copy_id, borrowed_on, due_on, returned_on)
+SELECT m.a[1 + floor(random()*cardinality(m.a))::int],
+       c.a[1 + floor(random()*cardinality(c.a))::int],
+       d, d + 14, d + (random()*20)::int          -- all returned: respects the unique active-loan index
+FROM m, c, generate_series(1,500000),
+     LATERAL (SELECT DATE '2024-01-01' + (random()*600)::int AS d) x;
+
+ALTER TABLE loan ENABLE TRIGGER loan_audit;
+ANALYZE;
