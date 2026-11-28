@@ -1,0 +1,38 @@
+{
+  "isbn": "9780133970777",
+
+  "description": {
+    "short": "An introduction to database systems.",
+    "summary": "This book covers database concepts, relational models, SQL, database design and normalization."
+  },
+
+  "tags": [
+    "Database",
+    "SQL",
+    "Data Modeling",
+    "Normalization"
+  ],
+
+  "topics": [
+    {
+      "name": "Databases",
+      "subtopics": [
+        "Relational Databases",
+        "Database Design",
+        "Normalization"
+      ]
+    },
+    {
+      "name": "Query Languages",
+      "subtopics": [
+        "SQL",
+        "Database Queries"
+      ]
+    }
+  ],
+
+  "relatedBooks": [
+    "9781110000001",
+    "9782220000002"
+  ]
+}
