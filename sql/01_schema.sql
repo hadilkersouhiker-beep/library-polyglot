@@ -19,7 +19,19 @@ CREATE TABLE title (
   isbn TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL,
   category_id INT NOT NULL REFERENCES category,
+  publication_year INT CHECK (publication_year BETWEEN 1400 AND 2100),
+  language TEXT NOT NULL DEFAULT 'fr',
   tags TEXT[] NOT NULL DEFAULT '{}'          -- array column
+);
+CREATE TABLE author (
+  author_id SERIAL PRIMARY KEY,
+  full_name TEXT NOT NULL
+);
+
+CREATE TABLE title_author (
+  title_id  INT NOT NULL REFERENCES title,
+  author_id INT NOT NULL REFERENCES author,
+  PRIMARY KEY (title_id, author_id)
 );
 
 CREATE TABLE copy (
@@ -65,7 +77,16 @@ CREATE TABLE loan (
   CHECK (due_on >= borrowed_on),
   CHECK (returned_on IS NULL OR returned_on >= borrowed_on)
 );
-
+CREATE TABLE reservation (
+  reservation_id BIGSERIAL PRIMARY KEY,
+  member_id INT NOT NULL REFERENCES member(person_id),
+  title_id  INT NOT NULL REFERENCES title,
+  reserved_on DATE NOT NULL DEFAULT CURRENT_DATE,
+  expires_on  DATE NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending','fulfilled','cancelled','expired')),
+  CHECK (expires_on >= reserved_on)
+);
 -- Safety net: a copy can have only one active loan
 CREATE UNIQUE INDEX uq_one_active_loan_per_copy
   ON loan(copy_id) WHERE returned_on IS NULL;

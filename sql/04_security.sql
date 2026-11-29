@@ -12,6 +12,7 @@ GRANT SELECT, INSERT, UPDATE ON loan, copy, member TO app_write;
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO app_write;
 GRANT ALL ON ALL TABLES IN SCHEMA public TO admin_role;
 GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO admin_role;
+GRANT SELECT, INSERT, UPDATE ON loan, copy, member, reservation TO app_write;
 
 -- RLS: a member sees only their own loans
 ALTER TABLE loan ENABLE ROW LEVEL SECURITY;
