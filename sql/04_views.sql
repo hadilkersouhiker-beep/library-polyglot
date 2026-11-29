@@ -1,4 +1,4 @@
--- 05_views.sql | Owner: NoSQL-2
+-- 04_views.sql | Owner: NoSQL-2
 
 CREATE OR REPLACE VIEW v_active_loans AS
 SELECT l.loan_id, m.full_name, t.name AS title, l.borrowed_on, l.due_on,

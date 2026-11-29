@@ -1,4 +1,4 @@
--- 04_security.sql | Owner: SQL-2
+-- 05_security.sql | Owner: SQL-2
 -- Roles, GRANT/REVOKE, Row-Level Security
 
 CREATE ROLE app_read   NOLOGIN;
