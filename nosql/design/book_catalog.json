@@ -1,32 +1,25 @@
 {
-  "isbn": "9780133970777",
+  "isbn": "ISBN-1",
 
   "description": {
-    "short": "An introduction to database systems.",
-    "summary": "This book covers database concepts, relational models, SQL, database design and normalization."
+    "short": "An introduction to databases.",
+    "summary": "This book explores Databases and introduces topics such as SQL, MongoDB, Data Modeling."
   },
 
   "tags": [
     "Database",
     "SQL",
-    "Data Modeling",
-    "Normalization"
+    "MongoDB",
+    "Data Modeling"
   ],
 
   "topics": [
     {
       "name": "Databases",
       "subtopics": [
-        "Relational Databases",
-        "Database Design",
-        "Normalization"
-      ]
-    },
-    {
-      "name": "Query Languages",
-      "subtopics": [
         "SQL",
-        "Database Queries"
+        "MongoDB",
+        "Data Modeling"
       ]
     }
   ],
