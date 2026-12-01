@@ -7,7 +7,7 @@ The database is named library_network, and the collection is named book_catalog.
 
 Each document represents one book. The MongoDB collection is linked to the PostgreSQL title table through the "ISBN" field.
 
-2. Document Model
+# 2. Document Model
 
 The collection uses an embedded document structure.
 
