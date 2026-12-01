@@ -9,7 +9,7 @@ Retrieve books that belong to a specific topic.
 **MongoDB Query:**
 
 javascript
-db.book_catalog.find({
+libraryDB.book_catalog.find({
     "topics.name": "Databases"
 })
 
