@@ -1,28 +1,12 @@
 {
   "isbn": "ISBN-1",
-
   "description": {
-    "short": "An introduction to databases.",
+    "short": "An introduction to Databases.",
     "summary": "This book explores Databases and introduces topics such as SQL, MongoDB, Data Modeling."
   },
-
-  "tags": [
-    "Database",
-    "SQL",
-    "MongoDB",
-    "Data Modeling"
-  ],
-
+  "tags": ["Databases", "SQL", "MongoDB", "Data Modeling"],
   "topics": [
-    {
-      "name": "Databases",
-      "subtopics": [
-        "SQL",
-        "MongoDB",
-        "Data Modeling"
-      ]
-    }
+    { "name": "Databases", "subtopics": ["SQL", "MongoDB", "Data Modeling"] }
   ],
-
-  "relatedBooks": []
+  "relatedBooks": ["ISBN-2", "ISBN-3"]
 }

@@ -1,36 +1,27 @@
-# MongoDB Justification — Book Catalog
+# Justification: why MongoDB for the book catalogue
 
-# 1. Access Pattern
+## 1. Access pattern
 
-In our Library Management System, MongoDB is used to manage the detailed information of books through a dedicated "book_catalog" collection.
+PostgreSQL handles the transactional side (members, copies, loans). The catalogue side is different:
+it is read-heavy, and a book is always read **as a whole** (description, tags, topics with subtopics,
+related books). Typical operations: open a book by ISBN, search by topic or tag, follow related books,
+and count books per topic. Nothing here needs a multi-row transaction.
 
-The main access pattern consists of retrieving a book's descriptive information, searching for books using tags and topics, exploring related books, and analyzing the distribution of books across topics.
+## 2. Why MongoDB fits
 
-These operations often require accessing several related pieces of descriptive information together.
+One book = one self-contained document. A single indexed read on `isbn` returns the whole page.
+Arrays and nested arrays are stored natively and indexed (multikey indexes), and the aggregation
+pipeline gives statistics without extra tables. We did not choose Neo4j because the only relationship
+(related books) is simple and never needs deep traversal, and we did not choose Cassandra because
+there is no heavy write stream: the catalogue is written once and read many times.
 
-# 2. Why MongoDB?
+## 3. What PostgreSQL would lose / what we would lose by keeping it there
 
-MongoDB was selected because its document-oriented model is suitable for storing semi-structured and nested data.
+In 3NF the same data needs four more tables (`title_tag`, `topic`, `subtopic`, `related_title`),
+and showing one book needs several joins. Adding a new descriptive field requires a migration.
 
-Each book is represented by a single document containing:
+## 4. The trade-off we accept
 
-- A nested description with short and detailed summaries.
-- An array of tags for keyword-based searches.
-- An array of topics with their corresponding subtopics.
-- An array of related book ISBNs.
-
-This structure allows us to retrieve the different details of a book from one document without requiring multiple joins.
-
-MongoDB also provides flexible querying and aggregation capabilities.
-
-# 3. What Would We Lose by Keeping This Data in PostgreSQL?
-
-Keeping all catalog details in PostgreSQL would be possible, but it could require additional tables and relationships to represent nested topics, subtopics, tags, and related books.
-
-Retrieving the complete catalog information could involve several joins, making the document-oriented approach more convenient for this particular access pattern.
-
-By using MongoDB, we benefit from a flexible document structure and the ability to retrieve related descriptive information together.
-
-# Conclusion
-
-MongoDB complements PostgreSQL in our project. PostgreSQL manages the structured library operations, while MongoDB manages the detailed and nested book catalog information. This combination allows each database system to handle the part of the application that best matches its data model.
+MongoDB has no foreign key to PostgreSQL. The link is the ISBN, so the two stores are kept consistent
+by the seed scripts, not by the database. Title, author, loans and security stay in PostgreSQL (ACID, row-level security),
+and are not duplicated in MongoDB.
