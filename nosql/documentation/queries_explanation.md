@@ -105,7 +105,9 @@ db.book_catalog.aggregate([
 
 `$bucket` groups documents into year ranges and collects the distinct languages in each range.
 
-![Query 6](screenshots/query6.png)
+![Query 6a](screenshots/query6p1.png)
+
+![Query 6b](screenshots/query6p2.png)
 
 ## Query 7 — Aggregation with `$lookup`: resolve related books
 
