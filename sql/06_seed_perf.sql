@@ -29,41 +29,47 @@ VALUES
   ('Children''s Books'),
   ('Arts');
 
-WITH cat_def(ord, name, tags) AS (
+WITH cat_def(ord, name) AS (
   VALUES
-    ( 1, 'Databases',               ARRAY['Databases', 'SQL', 'MongoDB', 'Data Modeling']),
-    ( 2, 'Programming',             ARRAY['Programming', 'Python', 'Java', 'C++']),
-    ( 3, 'Artificial Intelligence', ARRAY['Artificial Intelligence', 'Machine Learning', 'Neural Networks']),
-    ( 4, 'Computer Networks',       ARRAY['Computer Networks', 'Network Protocols', 'Internet']),
-    ( 5, 'Software Engineering',    ARRAY['Software Engineering', 'Design Patterns', 'Software Testing']),
-    ( 6, 'Cybersecurity',           ARRAY['Cybersecurity', 'Data Protection', 'Network Security']),
-    ( 7, 'Web Development',         ARRAY['Web Development', 'HTML', 'CSS', 'JavaScript']),
-    ( 8, 'Operating Systems',       ARRAY['Operating Systems', 'Linux', 'Process Management']),
-    ( 9, 'Data Science',            ARRAY['Data Science', 'Data Analysis', 'Statistics']),
-    (10, 'Algorithms',              ARRAY['Algorithms', 'Sorting', 'Searching']),
-    (11, 'Literature',              ARRAY['Literature', 'Novels', 'Short Stories']),
-    (12, 'History',                 ARRAY['History', 'World History', 'Ancient History']),
-    (13, 'Science',                 ARRAY['Science', 'Physics', 'Chemistry', 'Biology']),
-    (14, 'Philosophy',              ARRAY['Philosophy', 'Ethics', 'Logic']),
-    (15, 'Education',               ARRAY['Education', 'Learning', 'Teaching']),
-    (16, 'Poetry',                  ARRAY['Poetry', 'Classical Poetry', 'Modern Poetry']),
-    (17, 'Geography',               ARRAY['Geography', 'Countries', 'Environment']),
-    (18, 'Psychology',              ARRAY['Psychology', 'Human Behavior', 'Cognition']),
-    (19, 'Children''s Books',       ARRAY['Children''s Books', 'Stories', 'Fairy Tales']),
-    (20, 'Arts',                    ARRAY['Arts', 'Painting', 'Music'])
+    ( 1, 'Databases'),
+    ( 2, 'Programming'),
+    ( 3, 'Artificial Intelligence'),
+    ( 4, 'Computer Networks'),
+    ( 5, 'Software Engineering'),
+    ( 6, 'Cybersecurity'),
+    ( 7, 'Web Development'),
+    ( 8, 'Operating Systems'),
+    ( 9, 'Data Science'),
+    (10, 'Algorithms'),
+    (11, 'Literature'),
+    (12, 'History'),
+    (13, 'Science'),
+    (14, 'Philosophy'),
+    (15, 'Education'),
+    (16, 'Poetry'),
+    (17, 'Geography'),
+    (18, 'Psychology'),
+    (19, 'Children''s Books'),
+    (20, 'Arts')
 ),
 cats AS (
-  SELECT cd.ord, c.category_id, cd.tags
+  SELECT cd.ord, c.category_id
   FROM cat_def cd
   JOIN category c ON c.name = cd.name
 )
-INSERT INTO title(isbn, name, category_id, publication_year, language, tags)
+INSERT INTO title(isbn, name, category_id, publication_year, language, editions_formats)
 SELECT 'ISBN-'||g,
        'Book '||g,
        cats.category_id,
        1980 + (g % 45),
        (ARRAY['fr','ar','en'])[1 + (g % 3)],
-       cats.tags
+       CASE (g % 5)
+         WHEN 0 THEN ARRAY['hardcover', 'paperback', 'ebook']
+         WHEN 1 THEN ARRAY['paperback', 'ebook']
+         WHEN 2 THEN ARRAY['hardcover', 'ebook']
+         WHEN 3 THEN ARRAY['paperback']
+         ELSE        ARRAY['hardcover', 'paperback', 'ebook', 'audiobook']
+       END
 FROM generate_series(1,10000) g
 JOIN cats
   ON cats.ord = CASE

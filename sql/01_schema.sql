@@ -21,7 +21,7 @@ CREATE TABLE title (
   category_id INT NOT NULL REFERENCES category,
   publication_year INT CHECK (publication_year BETWEEN 1400 AND 2100),
   language TEXT NOT NULL DEFAULT 'fr' CHECK (language IN ('fr','ar','en')),
-  tags TEXT[] NOT NULL DEFAULT '{}'          -- array column
+  editions_formats TEXT[] NOT NULL DEFAULT '{}' -- array column
 );
 CREATE TABLE author (
   author_id SERIAL PRIMARY KEY,
