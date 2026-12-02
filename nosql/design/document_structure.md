@@ -1,102 +1,53 @@
-# MongoDB Document Structure – Book Catalog
-# 1. Overview
+# MongoDB Document Structure: Book Catalog
 
-The NoSQL part of the Library Management System uses MongoDB to store additional information about books.
+## 1. Overview
 
-The database is named library_network, and the collection is named book_catalog.
+Database: `library_network`, collection: `book_catalog` (10,000 documents, one per book).
 
-Each document represents one book. The MongoDB collection is linked to the PostgreSQL title table through the "ISBN" field.
+PostgreSQL keeps the identity of a book (title, authors, copies, loans). MongoDB keeps
+only the **descriptive catalogue data** that does not fit tables well. The two stores
+are linked by one field: the **ISBN** (`title.isbn` in PostgreSQL = `isbn` in MongoDB).
+Title and author are not repeated in MongoDB, so each piece of information has a single source.
 
-# 2. Document Model
+## 2. Document model
 
-The collection uses an embedded document structure.
-
-Each book document contains the following fields:
-
-Field	Type	Description
-isbn	String	Unique identifier of the book, used to link it with PostgreSQL
-title	String	Book title (same value as PostgreSQL title.name)
-language	String	Language of the book: en, fr or ar
-authors	Array of Strings	Authors of the book
-publishedYear	Number	Publication year
-description	Object	Contains short and detailed descriptions
-description.short	String	Short description of the book
-description.summary	String	Detailed summary of the book
-tags	Array of Strings	Keywords describing the book's content
-topics	Array of Objects	Main topics covered by the book
-topics.name	String	Name of a main topic
-topics.subtopics	Array of Strings	Subtopics related to the main topic
-relatedBooks	Array of Strings	ISBNs of related books
-# 3. Example Document
-```json
-{
-  "isbn": "ISBN-1",
-  "title": "Book 1",
-  "language": "fr",
-  "authors": ["Author 2"],
-  "publishedYear": 1991,
-
-  "description": {
-    "short": "An introduction to Databases.",
-    "summary": "This book explores Databases and introduces topics such as SQL, MongoDB, Data Modeling."
-  },
-
-  "tags": ["Databases", "SQL", "MongoDB", "Data Modeling"],
-
-  "topics": [
-    {
-      "name": "Databases",
-      "subtopics": ["SQL", "MongoDB", "Data Modeling"]
-    }
-  ],
-
-  "relatedBooks": ["ISBN-2", "ISBN-3"]
-}
-```
-
-# 4. Design Decisions
-Embedded Documents
-
-The description field is embedded inside the book document because it contains information directly related to the book.
-
-Arrays
-
-Arrays are used for tags, topics, and relatedBooks because a book can have multiple keywords, topics, and related books.
-
-Nested Structure
-
-The topics field contains objects with a main topic and its corresponding subtopics. This structure organizes information hierarchically.
-
-ISBN as a Reference
-
-The ISBN is used as a common identifier between MongoDB and PostgreSQL. This allows the two databases to refer to the same book without duplicating the entire relational structure.
-
-# 5. Indexing
-
-| Index | Fields | Purpose |
+| Field | Type | Description |
 |---|---|---|
-| Unique | `isbn` | lookup by ISBN, link with PostgreSQL, no duplicates |
-| Multikey | `tags` | tag search (`$all`, equality on arrays) |
-| Multikey | `topics.name` | topic search inside the nested array |
-| Single | `language` | filter by language |
-| Multikey | `relatedBooks` | reverse lookup of related books |
-| Text | `title`, `description.short`, `description.summary`, `tags` | keyword search with `$text` |
+| `isbn` | String | Link with PostgreSQL `title.isbn` (unique) |
+| `description` | Object | Embedded: `short` and `summary` |
+| `tags` | Array of strings | Keywords of the book |
+| `topics` | Array of objects | Each topic has a `name` and an array `subtopics` |
+| `relatedBooks` | Array of strings | ISBNs of related books |
 
-Note: the text index sets `language_override: "textLang"`. Without it, MongoDB would read our
-`language` field (values `en/fr/ar`) as the text-index language and reject `ar`.
+## 3. Example document
 
-# 6. Data Volume
+See `book_catalog.json` (document `ISBN-1`).
 
-The collection contains 10,000 generated book documents:
+## 4. Design decisions
 
-5,000 books related to Informatics.
-5,000 books related to general library categories.
-20 categories in total.
+- **Embedded object** (`description`): always read together with the book, so no join is needed.
+- **Arrays** (`tags`, `topics`, `relatedBooks`): a book has several of each.
+- **Nested array** (`topics.subtopics`): keeps the topic -> subtopic hierarchy inside the document.
+- **ISBN as the link**: MongoDB has no foreign key, so consistency with PostgreSQL is ensured by the seed scripts.
 
-The dataset is generated using the seed.js script.
+## 5. Indexes
 
-# 7. Conclusion
+| Index | Purpose |
+|---|---|
+| unique on `isbn` | find a book by ISBN, link with PostgreSQL, no duplicates |
+| multikey on `tags` | search inside the tags array |
+| multikey on `topics.name` | search inside the nested array |
+| multikey on `relatedBooks` | reverse lookup ("who lists this book as related?") |
+| text index | prepared for keyword search (not used by the 5 queries) |
 
-The document structure provides a flexible way to store book descriptions, tags (keywords), topics, subtopics, and relationships between books.
+## 6. Validation
 
-MongoDB complements PostgreSQL by managing additional catalogue information using a document-oriented model.
+The collection has a `$jsonSchema` validator (the MongoDB equivalent of CHECK constraints):
+`isbn` must match `ISBN-<number>`, and `description`, `tags`, `topics`, `relatedBooks` are required.
+A document without them is rejected with `Document failed validation`.
+
+## 7. Data volume
+
+10,000 generated documents: 5,000 informatics books and 5,000 general-library books, in 20 categories
+(500 books each). The data is synthetic, which is why the statistics are uniform.
+It is generated by `data/seed.js`, which can be re-run without creating duplicates.
