@@ -5,6 +5,9 @@ The NoSQL part of the Library Management System uses MongoDB to store additional
 
 The database is named library_network, and the collection is named book_catalog.
 
+PostgreSQL keeps the identity of a book (title, authors, copies, loans). MongoDB keeps
+only the **descriptive catalogue data** that does not fit tables well.
+
 Each document represents one book. The MongoDB collection is linked to the PostgreSQL title table through the "ISBN" field.
 
 # 2. Document Model
@@ -80,7 +83,13 @@ db.book_catalog.createIndex(
 
 This ensures that each book has a unique ISBN and improves searches by ISBN.
 
-# 6. Data Volume
+## 6. Validation
+
+The collection has a `$jsonSchema` validator (the MongoDB equivalent of CHECK constraints):
+`isbn` must match `ISBN-<number>`, and `description`, `tags`, `topics`, `relatedBooks` are required.
+A document without them is rejected with `Document failed validation`.
+
+# 7. Data Volume
 
 The collection contains 10,000 generated book documents:
 
@@ -90,7 +99,7 @@ The collection contains 10,000 generated book documents:
 
 The dataset is generated using the seed.js script.
 
-# 7. Conclusion
+# 8. Conclusion
 
 The document structure provides a flexible way to store book descriptions, tags (keywords), topics, subtopics, and relationships between books.
 
