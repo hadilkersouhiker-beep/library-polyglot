@@ -1,4 +1,4 @@
--- 06_seed_perf.sql | Owner: NoSQL-3
+-- 06_seed_perf.sql
 -- Reference rows + volume via generate_series (~500k loans)
 
 INSERT INTO branch(name, city)
@@ -54,9 +54,11 @@ INSERT INTO reservation(member_id, title_id, reserved_on, expires_on, status)
 SELECT m.a[1 + floor(random()*cardinality(m.a))::int],
        t.a[1 + floor(random()*cardinality(t.a))::int],
        d, d + 7,
-       (ARRAY['pending','fulfilled','cancelled','expired'])[1 + (random()*3)::int]
+       (ARRAY['pending','fulfilled','cancelled','expired'])[1 + floor(random()*4)::int]
 FROM m, t, generate_series(1,20000),
-     LATERAL (SELECT DATE '2024-01-01' + (random()*600)::int AS d) x;
+     LATERAL (SELECT DATE '2024-01-01' + (random()*600)::int AS d) x
+ON CONFLICT DO NOTHING;
 
 ALTER TABLE loan ENABLE TRIGGER loan_audit;
+REFRESH MATERIALIZED VIEW mv_loans_per_branch;
 ANALYZE;

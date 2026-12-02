@@ -1,6 +1,7 @@
--- 04_views.sql | Owner: NoSQL-2
+-- 04_views.sql
 
-CREATE OR REPLACE VIEW v_active_loans AS
+CREATE OR REPLACE VIEW v_active_loans
+WITH (security_invoker = true) AS
 SELECT l.loan_id, m.full_name, t.name AS title, l.borrowed_on, l.due_on,
        GREATEST(0, CURRENT_DATE - l.due_on) AS days_overdue
 FROM loan l
@@ -10,10 +11,12 @@ JOIN title t  ON t.title_id = c.title_id
 WHERE l.returned_on IS NULL;
 
 CREATE MATERIALIZED VIEW mv_loans_per_branch AS
-SELECT b.branch_id, b.name AS branch, count(*) AS total_loans
-FROM loan l
-JOIN copy c   ON c.copy_id = l.copy_id
-JOIN branch b ON b.branch_id = c.branch_id
+SELECT b.branch_id, b.name AS branch, count(l.loan_id) AS total_loans
+FROM branch b
+LEFT JOIN copy c ON c.branch_id = b.branch_id
+LEFT JOIN loan l ON l.copy_id = c.copy_id
 GROUP BY b.branch_id, b.name;
 
--- Refresh after big loads: REFRESH MATERIALIZED VIEW mv_loans_per_branch;
+CREATE UNIQUE INDEX uq_mv_loans_per_branch ON mv_loans_per_branch(branch_id);
+
+-- Refresh after big loads: REFRESH MATERIALIZED VIEW CONCURRENTLY mv_loans_per_branch;

@@ -1,4 +1,4 @@
--- 01_schema.sql | Owner: SQL-1
+-- 01_schema.sql
 -- Schema: composite type, array, inheritance, 3NF tables, constraints
 
 CREATE TYPE address_t AS (street TEXT, city TEXT, zip TEXT);
@@ -20,7 +20,7 @@ CREATE TABLE title (
   name TEXT NOT NULL,
   category_id INT NOT NULL REFERENCES category,
   publication_year INT CHECK (publication_year BETWEEN 1400 AND 2100),
-  language TEXT NOT NULL DEFAULT 'fr',
+  language TEXT NOT NULL DEFAULT 'fr' CHECK (language IN ('fr','ar','en')),
   tags TEXT[] NOT NULL DEFAULT '{}'          -- array column
 );
 CREATE TABLE author (
@@ -50,8 +50,9 @@ CREATE TABLE person (
   person_id INT NOT NULL DEFAULT nextval('person_id_seq'),
   full_name TEXT NOT NULL,
   email TEXT NOT NULL,
-  address address_t                           -- composite column
+  address address_t
 );
+ALTER SEQUENCE person_id_seq OWNED BY person.person_id;
 
 CREATE TABLE member (
   joined_on DATE NOT NULL DEFAULT CURRENT_DATE,
@@ -71,7 +72,7 @@ CREATE TABLE loan (
   loan_id BIGSERIAL PRIMARY KEY,
   member_id INT NOT NULL REFERENCES member(person_id),
   copy_id INT NOT NULL REFERENCES copy,
-  borrowed_on DATE NOT NULL,
+  borrowed_on DATE NOT NULL DEFAULT CURRENT_DATE,
   due_on DATE NOT NULL,
   returned_on DATE,
   CHECK (due_on >= borrowed_on),
@@ -90,6 +91,10 @@ CREATE TABLE reservation (
 -- Safety net: a copy can have only one active loan
 CREATE UNIQUE INDEX uq_one_active_loan_per_copy
   ON loan(copy_id) WHERE returned_on IS NULL;
+
+-- Safety net: a member can have at most one pending reservation per title
+CREATE UNIQUE INDEX uq_one_pending_reservation_per_member_title
+  ON reservation(member_id, title_id) WHERE status = 'pending';
 
 CREATE TABLE audit_log (
   audit_id BIGSERIAL PRIMARY KEY,

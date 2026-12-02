@@ -39,7 +39,7 @@ services:
       - pgdata:/var/lib/postgresql
       # Any .sql / .sh dropped in this folder runs ONCE on first startup.
       # Chapter seed schemas will live here.
-      - ./sql/initdb:/docker-entrypoint-initdb.d:ro
+      - ./sql:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U student -d advdb"]
       interval: 10s

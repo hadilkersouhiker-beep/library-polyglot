@@ -1,13 +1,23 @@
--- 03_borrow_copy.sql | Owner: SQL-2
+-- 03_borrow_copy.sql
 -- Critical operation. Anomaly prevented: double booking
 -- (check-then-act race / lost update). Fix: SELECT ... FOR UPDATE row lock.
 
 CREATE OR REPLACE PROCEDURE borrow_copy(p_member INT, p_copy INT, p_days INT DEFAULT 14)
 LANGUAGE plpgsql AS $$
 DECLARE
-  v_status TEXT;
+  v_title_id INT;
+  v_status   TEXT;
 BEGIN
-  SELECT status INTO v_status
+  IF p_days IS NULL OR p_days <= 0 THEN
+    RAISE EXCEPTION 'Loan duration must be a positive number of days (got %)', p_days;
+  END IF;
+
+  PERFORM 1 FROM member WHERE person_id = p_member;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Member % does not exist', p_member;
+  END IF;
+
+  SELECT title_id, status INTO v_title_id, v_status
   FROM copy WHERE copy_id = p_copy
   FOR UPDATE;                                 -- lock: other sessions wait
 
@@ -23,6 +33,45 @@ BEGIN
   VALUES (p_member, p_copy, CURRENT_DATE, CURRENT_DATE + p_days);
 
   UPDATE copy SET status = 'borrowed' WHERE copy_id = p_copy;
+
+  UPDATE reservation
+  SET status = 'fulfilled'
+  WHERE member_id = p_member
+    AND title_id = v_title_id
+    AND status = 'pending';
+END;
+$$;
+
+CREATE OR REPLACE PROCEDURE return_copy(p_copy INT)
+LANGUAGE plpgsql AS $$
+DECLARE
+  v_status  TEXT;
+  v_loan_id BIGINT;
+BEGIN
+  SELECT status INTO v_status
+  FROM copy WHERE copy_id = p_copy
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Copy % does not exist', p_copy;
+  END IF;
+
+  SELECT loan_id INTO v_loan_id
+  FROM loan
+  WHERE copy_id = p_copy AND returned_on IS NULL
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Copy % has no active loan (status: %)', p_copy, v_status;
+  END IF;
+
+  UPDATE loan
+  SET returned_on = CURRENT_DATE
+  WHERE loan_id = v_loan_id;
+
+  UPDATE copy
+  SET status = 'available'
+  WHERE copy_id = p_copy;
 END;
 $$;
 

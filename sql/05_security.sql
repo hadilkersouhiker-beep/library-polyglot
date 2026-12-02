@@ -1,4 +1,4 @@
--- 05_security.sql | Owner: SQL-2
+-- 05_security.sql
 -- Roles, GRANT/REVOKE, Row-Level Security
 
 CREATE ROLE app_read   NOLOGIN;
@@ -6,22 +6,59 @@ CREATE ROLE app_write  NOLOGIN;
 CREATE ROLE admin_role NOLOGIN;
 
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM PUBLIC;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM PUBLIC;
+REVOKE ALL ON ALL ROUTINES IN SCHEMA public FROM PUBLIC;
 
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO app_read;
-GRANT SELECT, INSERT, UPDATE ON loan, copy, member TO app_write;
+-- Read role: catalog + views + RLS-protected member/loan/reservation tables (no audit_log / librarian / person)
+GRANT SELECT ON branch, category, title, author, title_author, copy,
+                member, loan, reservation, v_active_loans, mv_loans_per_branch
+  TO app_read;
+
+-- Write role: catalog read + operational tables (audit_log populated via SECURITY DEFINER trigger)
+GRANT SELECT ON branch, category, title, author, title_author,
+                v_active_loans, mv_loans_per_branch
+  TO app_write;
+GRANT SELECT, INSERT, UPDATE ON loan, copy, member, reservation TO app_write;
 GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO app_write;
+
+-- Admin role: full access
 GRANT ALL ON ALL TABLES IN SCHEMA public TO admin_role;
 GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO admin_role;
-GRANT SELECT, INSERT, UPDATE ON loan, copy, member, reservation TO app_write;
 
--- RLS: a member sees only their own loans
+-- Routine execution privileges
+GRANT EXECUTE ON FUNCTION fn_is_available(INT), fn_overdue_days(BIGINT)
+  TO app_read, app_write, admin_role;
+GRANT EXECUTE ON PROCEDURE borrow_copy(INT, INT, INT), return_copy(INT)
+  TO app_write, admin_role;
+
+-- RLS: a member sees only their own loans, reservations, and member record
 ALTER TABLE loan ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY loan_own_rows ON loan
   FOR SELECT TO app_read
-  USING (member_id = current_setting('app.member_id', true)::int);
+  USING (member_id = NULLIF(current_setting('app.member_id', true), '')::int);
 
 CREATE POLICY loan_write_all ON loan
+  FOR ALL TO app_write, admin_role
+  USING (true) WITH CHECK (true);
+
+ALTER TABLE reservation ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY reservation_own_rows ON reservation
+  FOR SELECT TO app_read
+  USING (member_id = NULLIF(current_setting('app.member_id', true), '')::int);
+
+CREATE POLICY reservation_write_all ON reservation
+  FOR ALL TO app_write, admin_role
+  USING (true) WITH CHECK (true);
+
+ALTER TABLE member ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY member_own_rows ON member
+  FOR SELECT TO app_read
+  USING (person_id = NULLIF(current_setting('app.member_id', true), '')::int);
+
+CREATE POLICY member_write_all ON member
   FOR ALL TO app_write, admin_role
   USING (true) WITH CHECK (true);
 
