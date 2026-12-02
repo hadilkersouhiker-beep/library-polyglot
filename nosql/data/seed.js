@@ -86,6 +86,8 @@ const categories = [
     }
 ];
 
+const languages = ["en", "fr", "ar"];
+
 const operations = [];
 
 for (let i = 1; i <= 10000; i++) {
@@ -106,6 +108,10 @@ for (let i = 1; i <= 10000; i++) {
 
     const book = {
         isbn: "ISBN-" + i,
+        title: "Book " + i,                          // same name as PostgreSQL title.name
+        language: languages[i % languages.length],   // en / fr / ar
+        authors: ["Author " + (i % 500 + 1)],
+        publishedYear: 1990 + (i % 35),
 
         description: {
             short: "An introduction to " + category.name + ".",
@@ -138,10 +144,27 @@ for (let i = 1; i <= 10000; i++) {
     });
 }
 
+// ---- Indexes ----
+// 1) unique index on isbn  -> lookup by ISBN + link with PostgreSQL
+libraryDB.book_catalog.createIndex({ isbn: 1 }, { unique: true });
+// 2) multikey indexes on arrays / nested arrays -> tag, topic and language searches
+libraryDB.book_catalog.createIndex({ tags: 1 });
+libraryDB.book_catalog.createIndex({ "topics.name": 1 });
+libraryDB.book_catalog.createIndex({ language: 1 });
+// 3) text index -> keyword search ($text)
 libraryDB.book_catalog.createIndex(
-    { isbn: 1 },
-    { unique: true }
+    { title: "text", "description.short": "text", "description.summary": "text", tags: "text" },
+    {
+        name: "text_search",
+        default_language: "english",
+        // IMPORTANT: by default MongoDB reads a field called "language" as the
+        // text-index language of the document ("ar" is not supported -> error).
+        // We point the override to a field that does not exist.
+        language_override: "textLang"
+    }
 );
+// 4) index on relatedBooks -> reverse lookup ("who points to this book?")
+libraryDB.book_catalog.createIndex({ relatedBooks: 1 });
 
 const result = libraryDB.book_catalog.bulkWrite(operations);
 

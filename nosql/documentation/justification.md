@@ -1,36 +1,19 @@
 # MongoDB Justification — Book Catalog
 
-# 1. Access Pattern
+## 1. Access pattern
 
-In our Library Management System, MongoDB is used to manage the detailed information of books through a dedicated "book_catalog" collection.
+PostgreSQL handles the transactional side of the library (members, copies, loans). The **catalog side** has a different workload: it is read-heavy and always read **one book at a time as a whole**: description, tags, topics with subtopics, language and related books. Typical operations are: open a book page by ISBN, search by keyword / tag / topic / language, follow "related books", and compute statistics per topic. Nothing here needs multi-row transactions; the descriptive data is written once and read many times.
 
-The main access pattern consists of retrieving a book's descriptive information, searching for books using tags and topics, exploring related books, and analyzing the distribution of books across topics.
+## 2. Why MongoDB fits
 
-These operations often require accessing several related pieces of descriptive information together.
+Each book is one self-contained document: a nested `description`, an array of `tags`, an array of `topics` where every topic holds its own `subtopics` array, and an array of `relatedBooks`. The whole page of a book is returned by **one indexed read** (`isbn`), and the shape can differ from one book to another without any schema change (a new field such as `reviews` or `translations` can be added to some documents only). MongoDB also gives us what the access pattern needs natively: multikey indexes on arrays, a text index for keywords, `$elemMatch` for nested objects, and an aggregation pipeline (`$unwind`, `$group`, `$bucket`, `$lookup`) for statistics.
 
-# 2. Why MongoDB?
+## 3. What we would lose by keeping it in PostgreSQL
 
-MongoDB was selected because its document-oriented model is suitable for storing semi-structured and nested data.
+In 3NF the same data needs four extra tables (`title_tag`, `topic`, `subtopic`, `related_title`) plus junction keys. Showing one book page would take several joins, and "books about topic X with subtopic Y" would be a join across three tables. We could keep tags in a `TEXT[]` column with GIN (as the relational `title` table does), but the nested topic → subtopic hierarchy and the free-form descriptive fields would still be awkward, and every new descriptive attribute would require a migration. Keyword relevance ranking would also need a separate `tsvector` setup.
 
-Each book is represented by a single document containing:
+**Trade-off we accept:** MongoDB does not enforce a foreign key to PostgreSQL. The link is the ISBN, so consistency between the two stores (an ISBN existing in both) is kept by the seed scripts, not by the database. Loans, stock and security stay in PostgreSQL, where ACID guarantees and row-level security matter.
 
-- A nested description with short and detailed summaries.
-- An array of tags for keyword-based searches.
-- An array of topics with their corresponding subtopics.
-- An array of related book ISBNs.
+## Conclusion
 
-This structure allows us to retrieve the different details of a book from one document without requiring multiple joins.
-
-MongoDB also provides flexible querying and aggregation capabilities.
-
-# 3. What Would We Lose by Keeping This Data in PostgreSQL?
-
-Keeping all catalog details in PostgreSQL would be possible, but it could require additional tables and relationships to represent nested topics, subtopics, tags, and related books.
-
-Retrieving the complete catalog information could involve several joins, making the document-oriented approach more convenient for this particular access pattern.
-
-By using MongoDB, we benefit from a flexible document structure and the ability to retrieve related descriptive information together.
-
-# Conclusion
-
-MongoDB complements PostgreSQL in our project. PostgreSQL manages the structured library operations, while MongoDB manages the detailed and nested book catalog information. This combination allows each database system to handle the part of the application that best matches its data model.
+PostgreSQL stays the system of record for operations; MongoDB serves the catalog, where one-document reads, nested arrays and flexible schema give the best fit.

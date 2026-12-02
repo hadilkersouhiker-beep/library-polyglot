@@ -15,6 +15,10 @@ Each book document contains the following fields:
 
 Field	Type	Description
 isbn	String	Unique identifier of the book, used to link it with PostgreSQL
+title	String	Book title (same value as PostgreSQL title.name)
+language	String	Language of the book: en, fr or ar
+authors	Array of Strings	Authors of the book
+publishedYear	Number	Publication year
 description	Object	Contains short and detailed descriptions
 description.short	String	Short description of the book
 description.summary	String	Detailed summary of the book
@@ -24,31 +28,31 @@ topics.name	String	Name of a main topic
 topics.subtopics	Array of Strings	Subtopics related to the main topic
 relatedBooks	Array of Strings	ISBNs of related books
 # 3. Example Document
-json
+```json
 {
   "isbn": "ISBN-1",
+  "title": "Book 1",
+  "language": "fr",
+  "authors": ["Author 2"],
+  "publishedYear": 1991,
+
   "description": {
-    "short": "An introduction to databases.",
+    "short": "An introduction to Databases.",
     "summary": "This book explores Databases and introduces topics such as SQL, MongoDB, Data Modeling."
   },
-  "tags": [
-     "Database",
-    "SQL",
-    "MongoDB",
-    "Data Modeling"
-  ],
+
+  "tags": ["Databases", "SQL", "MongoDB", "Data Modeling"],
+
   "topics": [
     {
       "name": "Databases",
-      "subtopics": [
-        "SQL",
-        "MongoDB",
-        "Data Modeling"
-      ]
+      "subtopics": ["SQL", "MongoDB", "Data Modeling"]
     }
   ],
-  "relatedBooks": []
+
+  "relatedBooks": ["ISBN-2", "ISBN-3"]
 }
+```
 
 # 4. Design Decisions
 Embedded Documents
@@ -69,16 +73,17 @@ The ISBN is used as a common identifier between MongoDB and PostgreSQL. This all
 
 # 5. Indexing
 
-A unique ascending index is created on the isbn field:
+| Index | Fields | Purpose |
+|---|---|---|
+| Unique | `isbn` | lookup by ISBN, link with PostgreSQL, no duplicates |
+| Multikey | `tags` | tag search (`$all`, equality on arrays) |
+| Multikey | `topics.name` | topic search inside the nested array |
+| Single | `language` | filter by language |
+| Multikey | `relatedBooks` | reverse lookup of related books |
+| Text | `title`, `description.short`, `description.summary`, `tags` | keyword search with `$text` |
 
-javascript
-db.book_catalog.createIndex(
-  { isbn: 1 },
-  { unique: true }
-);
-
-
-This ensures that each book has a unique ISBN and improves searches by ISBN.
+Note: the text index sets `language_override: "textLang"`. Without it, MongoDB would read our
+`language` field (values `en/fr/ar`) as the text-index language and reject `ar`.
 
 # 6. Data Volume
 
