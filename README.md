@@ -14,6 +14,7 @@ The project has two parts: **PostgreSQL** (relational core, `sql/` folder) and *
 
 ---
 
+
 # PostgreSQL Setup and Execution
 
 Prerequisites
@@ -26,27 +27,16 @@ Prerequisites
 Open PowerShell inside the "library-polyglot" project folder and run:
 ```bash
 docker compose --profile sql up -d --wait
-
 ```
-Check that the container is running (it should become "healthy"):
+Check that the containers are running:
 ```bash
 docker ps
 ```
 Make sure the "library-polyglot-postgres" container is running.
 
-The `./sql` folder is mounted in `/docker-entrypoint-initdb.d`, so PostgreSQL runs all the `.sql` files automatically, in alphabetical order, **only the first time the database is created**. Credentials: user `student`, password `student`, database `advdb`.
+The scripts of the "sql" folder (`01_schema.sql` to `06_seed_perf.sql`) are executed automatically, in order, the first time the container starts. This creates the schema, the functions, the trigger, the views, the roles and inserts the test data (about 500,000 loans), so the first start can take a little time.
 
-2. Re-run everything from zero
-
-If you change a script and want to execute it again, delete the volume and restart:
-```bash
-docker compose --profile sql down -v
-docker compose --profile sql up -d --wait
-
-```
-The first start takes a little longer because `06_seed_perf.sql` generates about 500,000 loans.
-
-3. Verify the Dataset
+2. Verify the Dataset
 
 Connect to PostgreSQL:
 ```bash
@@ -55,33 +45,25 @@ docker exec -it library-polyglot-postgres psql -U student -d advdb
 Inside "psql", execute:
 ```sql
 \dt
-SELECT count(*) FROM title;   -- 10000
-SELECT count(*) FROM copy;    -- 5000
-SELECT count(*) FROM member;  -- 1000
-SELECT count(*) FROM loan;    -- 500000
+SELECT count(*) FROM title;
+SELECT count(*) FROM loan;
 ```
+Expected counts: "10000" titles and "500000" loans.
 
-4. Execute a script manually
+3. Execute a Script Manually
 
-Copy the file into the container and run it with `psql`:
+Exit psql:
+```sql
+\q
+```
+Copy the script into the container (example with the borrow procedure):
 ```bash
 docker cp .\sql\03_borrow_copy.sql library-polyglot-postgres:/tmp/03_borrow_copy.sql
+```
+Execute it:
+```bash
 docker exec -it library-polyglot-postgres psql -U student -d advdb -f /tmp/03_borrow_copy.sql
 ```
-
-## SQL scripts
-
-| File | Content |
-|------|---------|
-| `01_schema.sql` | Composite type, array column, table inheritance, 3NF tables, constraints, unique partial indexes, audit table |
-| `02_logic.sql` | 2 functions + 1 audit trigger |
-| `03_borrow_copy.sql` | Stored procedures `borrow_copy` and `return_copy` (row lock against double booking) |
-| `04_views.sql` | A view and a materialized view |
-| `05_security.sql` | Roles, GRANT/REVOKE, Row-Level Security |
-| `06_seed_perf.sql` | Test data generated with `generate_series` (about 500k loans) |
-
-The detailed explanation of each script is in [`sql/documentation/sql_explanation.md`](sql/documentation/sql_explanation.md).
-
 ### Quick tests
 
 Double booking protection (two `psql` sessions, see the demo at the end of `03_borrow_copy.sql`):
@@ -107,14 +89,16 @@ Audit trigger:
 CALL borrow_copy(1, 2);
 SELECT * FROM audit_log ORDER BY audit_id DESC LIMIT 1;
 ```
-
 Notes:
 
-- The scripts are not idempotent (`CREATE TYPE`, `CREATE TABLE`...). To run them again, wipe the volume with `down -v`.
-- The audit trigger is disabled during the bulk load in `06_seed_perf.sql` and enabled again at the end, otherwise 500k extra rows would be written to `audit_log`.
-- Inside `docker-entrypoint-initdb.d`, only `.sql` and `.sh` files are executed. The `documentation` folder is ignored.
-
----
+- Run the commands from the project folder.
+- The PostgreSQL container must be running before executing the commands.
+- The scripts run only the first time. To start again from zero, delete the data and restart:
+```bash
+docker compose --profile sql down -v
+docker compose --profile sql up -d
+```
+- The database name is "advdb", the user is "student" and the password is "student".
 
 # MongoDB Setup and Execution
 
