@@ -1,6 +1,6 @@
 # Performance Comparison
 
-All values come from `EXPLAIN (ANALYZE, BUFFERS)` outputs in `performance/results/`.
+All values come from `EXPLAIN (ANALYZE, BUFFERS)` outputs in `report/`.
 
 ## Before and after
 
