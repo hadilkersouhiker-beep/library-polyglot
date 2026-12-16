@@ -20,3 +20,6 @@ GROUP BY b.branch_id, b.name;
 CREATE UNIQUE INDEX uq_mv_loans_per_branch ON mv_loans_per_branch(branch_id);
 
 -- Refresh after big loads: REFRESH MATERIALIZED VIEW CONCURRENTLY mv_loans_per_branch;
+-- SELECT * FROM v_active_loans LIMIT 10;
+-- SELECT * FROM mv_loans_per_branch ORDER BY branch_id;
+-- REFRESH MATERIALIZED VIEW mv_loans_per_branch;
