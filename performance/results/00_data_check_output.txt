@@ -1,0 +1,138 @@
+﻿=== 1. ROW COUNTS (the five main tables) ===
+ table_name  | row_count 
+-------------+-----------
+ loan        |    500000
+ reservation |     19999
+ title       |     10000
+ copy        |      5000
+ member      |      1000
+(5 rows)
+
+=== 2. TABLE + INDEX SIZES (baseline before tuning) ===
+ table_name  | table_size | indexes_size 
+-------------+------------+--------------
+ loan        | 29 MB      | 11 MB
+ title       | 1256 kB    | 784 kB
+ reservation | 1304 kB    | 608 kB
+ copy        | 296 kB     | 128 kB
+ member      | 152 kB     | 104 kB
+(5 rows)
+
+=== 3. EXISTING INDEXES (what is already there before we add ours) ===
+  tablename  |                  indexname                  |                                                                         indexdef                                                                         
+-------------+---------------------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------
+ copy        | copy_pkey                                   | CREATE UNIQUE INDEX copy_pkey ON public.copy USING btree (copy_id)
+ loan        | loan_pkey                                   | CREATE UNIQUE INDEX loan_pkey ON public.loan USING btree (loan_id)
+ loan        | uq_one_active_loan_per_copy                 | CREATE UNIQUE INDEX uq_one_active_loan_per_copy ON public.loan USING btree (copy_id) WHERE (returned_on IS NULL)
+ member      | member_email_key                            | CREATE UNIQUE INDEX member_email_key ON public.member USING btree (email)
+ member      | member_pkey                                 | CREATE UNIQUE INDEX member_pkey ON public.member USING btree (person_id)
+ reservation | reservation_pkey                            | CREATE UNIQUE INDEX reservation_pkey ON public.reservation USING btree (reservation_id)
+ reservation | uq_one_pending_reservation_per_member_title | CREATE UNIQUE INDEX uq_one_pending_reservation_per_member_title ON public.reservation USING btree (member_id, title_id) WHERE (status = 'pending'::text)
+ title       | title_isbn_key                              | CREATE UNIQUE INDEX title_isbn_key ON public.title USING btree (isbn)
+ title       | title_pkey                                  | CREATE UNIQUE INDEX title_pkey ON public.title USING btree (title_id)
+(9 rows)
+
+=== 4. LOAN: date range, returned vs active ===
+ first_loan | last_loan  | active_loans | returned_loans 
+------------+------------+--------------+----------------
+ 2024-01-01 | 2025-08-23 |            0 |         500000
+(1 row)
+
+=== 5. LOAN: distribution per member (are loans spread evenly?) ===
+ min_loans | avg_loans | max_loans | members_with_loans 
+-----------+-----------+-----------+--------------------
+       425 |     500.0 |       572 |               1000
+(1 row)
+
+=== 6. LOAN: loans for member 1 (this is the value Query 1 will search) ===
+ loans_of_member_1 
+-------------------
+               495
+(1 row)
+
+=== 7. RESERVATION: distribution by status ===
+  status   |  n   | pct  
+-----------+------+------
+ pending   | 5060 | 25.3
+ expired   | 5034 | 25.2
+ cancelled | 4963 | 24.8
+ fulfilled | 4942 | 24.7
+(4 rows)
+
+=== 8. RESERVATION: most reserved titles (good values for Query 2) ===
+ title_id | n_reservations | pending 
+----------+----------------+---------
+      139 |              8 |       2
+      183 |              8 |       1
+     1177 |              8 |       1
+     1944 |              8 |       2
+     2265 |              8 |       3
+(5 rows)
+
+=== 9. TITLE: language + category distribution ===
+ language | count 
+----------+-------
+ ar       |  3334
+ fr       |  3333
+ en       |  3333
+(3 rows)
+
+ category_id | count 
+-------------+-------
+           1 |   500
+           2 |   500
+           3 |   500
+           4 |   500
+           5 |   500
+           6 |   500
+           7 |   500
+           8 |   500
+           9 |   500
+          10 |   500
+          11 |   500
+          12 |   500
+          13 |   500
+          14 |   500
+          15 |   500
+          16 |   500
+          17 |   500
+          18 |   500
+          19 |   500
+          20 |   500
+(20 rows)
+
+=== 10. editions_formats (ARRAY column used by Query 3 / GIN) ===
+ null_arrays | empty_arrays | min_len | max_len 
+-------------+--------------+---------+---------
+           0 |            0 |       1 |       4
+(1 row)
+
+    fmt    | titles_with_format | pct_of_titles 
+-----------+--------------------+---------------
+ paperback |               8000 |          80.0
+ ebook     |               8000 |          80.0
+ hardcover |               6000 |          60.0
+ audiobook |               2000 |          20.0
+(4 rows)
+
+ titles_with_audiobook 
+-----------------------
+                  2000
+(1 row)
+
+=== 11. INTEGRITY: orphan rows (all must be 0) ===
+      check_name      | orphans 
+----------------------+---------
+ copy -> title        |       0
+ reservation -> title |       0
+ loan -> member       |       0
+ loan -> copy         |       0
+(4 rows)
+
+=== 12. VERDICT: is loan big enough? (target 100k - 1M rows) ===
+ loan_rows |                 verdict                  
+-----------+------------------------------------------
+    500000 | OK: big enough for the performance study
+(1 row)
+
+ANALYZE
