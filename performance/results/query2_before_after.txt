@@ -1,0 +1,129 @@
+QUERY 2: RESERVATION (search by title_id + status)
+DROP INDEX
+psql:/tmp/02.sql:6: NOTICE:  index "idx_reservation_title_status_cov" does not exist, skipping
+DROP INDEX
+VACUUM
+STEP 0: TEST DATA (the book used for the tests)
+ tested_title_id | reservations_of_this_title | pending | fulfilled 
+-----------------+----------------------------+---------+-----------
+             192 |                          8 |       1 |         1
+(1 row)
+
+STEP 1: BEFORE TUNING (no index on title_id)
+--- Q2a: status = fulfilled 
+                                                QUERY PLAN                                                 
+-----------------------------------------------------------------------------------------------------------
+ Seq Scan on reservation  (cost=0.00..457.99 rows=2 width=29) (actual time=1.055..1.901 rows=1.00 loops=1)
+   Filter: ((title_id = 192) AND (status = 'fulfilled'::text))
+   Rows Removed by Filter: 19998
+   Buffers: shared hit=158
+ Planning Time: 0.046 ms
+ Execution Time: 1.946 ms
+(6 rows)
+
+ Q2b: status = pending 
+                                                                          QUERY PLAN                                                                           
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Index Scan using uq_one_pending_reservation_per_member_title on reservation  (cost=0.28..129.98 rows=2 width=29) (actual time=0.035..0.228 rows=1.00 loops=1)
+   Index Cond: (title_id = 192)
+   Index Searches: 1
+   Buffers: shared hit=21
+ Planning Time: 0.058 ms
+ Execution Time: 0.240 ms
+(6 rows)
+
+STEP 2: CREATE COMPOSITE B-TREE INDEX (title_id, status) & UPDATE STATISTICS
+CREATE INDEX
+VACUUM
+STEP 3: AFTER TUNING (with the composite B-tree index)
+ Q2a: status = fulfilled 
+                                                               QUERY PLAN                                                               
+----------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on reservation  (cost=4.31..11.66 rows=2 width=29) (actual time=0.292..0.294 rows=1.00 loops=1)
+   Recheck Cond: ((title_id = 192) AND (status = 'fulfilled'::text))
+   Heap Blocks: exact=1
+   Buffers: shared hit=1 read=2
+   ->  Bitmap Index Scan on idx_reservation_title_status  (cost=0.00..4.31 rows=2 width=0) (actual time=0.250..0.250 rows=1.00 loops=1)
+         Index Cond: ((title_id = 192) AND (status = 'fulfilled'::text))
+         Index Searches: 1
+         Buffers: shared read=2
+ Planning:
+   Buffers: shared hit=21
+ Planning Time: 0.150 ms
+ Execution Time: 0.353 ms
+(12 rows)
+
+ Q2b: status = pending 
+                                                               QUERY PLAN                                                               
+----------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on reservation  (cost=4.31..11.66 rows=2 width=29) (actual time=0.015..0.015 rows=1.00 loops=1)
+   Recheck Cond: ((title_id = 192) AND (status = 'pending'::text))
+   Heap Blocks: exact=1
+   Buffers: shared hit=3
+   ->  Bitmap Index Scan on idx_reservation_title_status  (cost=0.00..4.31 rows=2 width=0) (actual time=0.008..0.008 rows=1.00 loops=1)
+         Index Cond: ((title_id = 192) AND (status = 'pending'::text))
+         Index Searches: 1
+         Buffers: shared hit=2
+ Planning Time: 0.067 ms
+ Execution Time: 0.029 ms
+(10 rows)
+
+STEP 4: STORAGE OVERHEAD & WRITE COST (trade-off)
+ table_size | index_size | index_pct_of_table 
+------------+------------+--------------------
+ 1264 kB    | 568 kB     |              44.94
+(1 row)
+
+CREATE TABLE
+ALTER TABLE
+CREATE INDEX
+CREATE TABLE
+ALTER TABLE
+CREATE INDEX
+CREATE INDEX
+Timing is on.
+INSERT 0 19999
+Time: 63.437 ms
+INSERT 0 19999
+Time: 119.240 ms
+Timing is off.
+DROP TABLE
+STEP 5 (EXTRA): COVERING INDEX (INCLUDE) -> Index Only Scan
+DROP INDEX
+CREATE INDEX
+VACUUM
+ covering_index_size 
+---------------------
+ 1160 kB
+(1 row)
+
+ Q2a: status = fulfilled (covering index) 
+                                                                      QUERY PLAN                                                                       
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+ Index Only Scan using idx_reservation_title_status_cov on reservation  (cost=0.29..4.33 rows=2 width=29) (actual time=0.145..0.146 rows=1.00 loops=1)
+   Index Cond: ((title_id = 192) AND (status = 'fulfilled'::text))
+   Heap Fetches: 0
+   Index Searches: 1
+   Buffers: shared hit=1 read=2
+ Planning:
+   Buffers: shared hit=21
+ Planning Time: 0.141 ms
+ Execution Time: 0.161 ms
+(9 rows)
+
+ Q2b: status = pending (covering index) 
+                                                                      QUERY PLAN                                                                       
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+ Index Only Scan using idx_reservation_title_status_cov on reservation  (cost=0.29..4.33 rows=2 width=29) (actual time=0.011..0.012 rows=1.00 loops=1)
+   Index Cond: ((title_id = 192) AND (status = 'pending'::text))
+   Heap Fetches: 0
+   Index Searches: 1
+   Buffers: shared hit=3
+ Planning Time: 0.068 ms
+ Execution Time: 0.025 ms
+(7 rows)
+
+DROP INDEX
+CREATE INDEX
+VACUUM
+END: final index kept = idx_reservation_title_status (title_id, status)
