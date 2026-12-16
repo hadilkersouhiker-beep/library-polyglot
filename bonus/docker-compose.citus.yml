@@ -1,0 +1,25 @@
+# Bonus - Citus cluster (1 coordinator + 2 workers), separate from the main compose file
+# Start : docker compose -f bonus/docker-compose.citus.yml up -d
+# Stop  : docker compose -f bonus/docker-compose.citus.yml down -v
+name: library-citus
+
+x-citus: &citus
+  image: citusdata/citus:12.1
+  environment: &env
+    POSTGRES_USER: student
+    POSTGRES_PASSWORD: student
+    POSTGRES_DB: advdb
+    POSTGRES_HOST_AUTH_METHOD: trust   # lab only: lets nodes talk to each other
+
+services:
+  coordinator:
+    <<: *citus
+    container_name: citus_coordinator
+    ports:
+      - "5434:5432"          # 5434 to avoid clashing with the main PostgreSQL (5432)
+  worker1:
+    <<: *citus
+    container_name: citus_worker1
+  worker2:
+    <<: *citus
+    container_name: citus_worker2

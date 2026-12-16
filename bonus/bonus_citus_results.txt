@@ -1,0 +1,190 @@
+Timing is on.
+psql:/tmp/04.sql:2: NOTICE:  extension "citus" already exists, skipping
+CREATE EXTENSION
+Time: 33.245 ms
+ citus_add_node 
+----------------
+              1
+(1 row)
+
+Time: 160.200 ms
+ citus_add_node 
+----------------
+              2
+(1 row)
+
+Time: 101.032 ms
+   node_name   | node_port 
+---------------+-----------
+ citus_worker1 |      5432
+ citus_worker2 |      5432
+(2 rows)
+
+Time: 1.256 ms
+psql:/tmp/04.sql:10: NOTICE:  table "loan_single" does not exist, skipping
+psql:/tmp/04.sql:10: NOTICE:  table "loan_dist" does not exist, skipping
+DROP TABLE
+Time: 0.893 ms
+CREATE TABLE
+Time: 21.073 ms
+INSERT 0 500000
+Time: 4355.262 ms (00:04.355)
+CREATE INDEX
+Time: 308.175 ms
+ANALYZE
+Time: 108.708 ms
+CREATE TABLE
+Time: 12.246 ms
+ create_distributed_table 
+--------------------------
+ 
+(1 row)
+
+Time: 415.189 ms
+INSERT 0 500000
+Time: 3672.715 ms (00:03.673)
+ANALYZE
+Time: 434.261 ms
+   nodename    | shards 
+---------------+--------
+ citus_worker1 |     16
+ citus_worker2 |     16
+(2 rows)
+
+Time: 15.525 ms
+ Q-A : loans of ONE member (router query, hits a single shard) 
+                                                          QUERY PLAN                                                          
+------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on loan_single  (cost=16.27..1386.38 rows=496 width=28) (actual time=0.217..1.023 rows=487 loops=1)
+   Recheck Cond: (member_id = 42)
+   Heap Blocks: exact=450
+   ->  Bitmap Index Scan on loan_single_pkey  (cost=0.00..16.14 rows=496 width=0) (actual time=0.115..0.116 rows=487 loops=1)
+         Index Cond: (member_id = 42)
+ Planning Time: 0.196 ms
+ Execution Time: 1.181 ms
+(7 rows)
+
+Time: 3.308 ms
+                                                                   QUERY PLAN                                                                   
+------------------------------------------------------------------------------------------------------------------------------------------------
+ Custom Scan (Citus Adaptive)  (cost=0.00..0.00 rows=0 width=0) (actual time=5.213..5.249 rows=487 loops=1)
+   Task Count: 1
+   Tuple data received from nodes: 13 kB
+   Tasks Shown: All
+   ->  Task
+         Tuple data received from node: 13 kB
+         Node: host=citus_worker2 port=5432 dbname=advdb
+         ->  Bitmap Heap Scan on loan_dist_102035 loan_dist  (cost=16.06..214.15 rows=487 width=28) (actual time=0.131..0.576 rows=487 loops=1)
+               Recheck Cond: (member_id = 42)
+               Heap Blocks: exact=139
+               ->  Bitmap Index Scan on loan_dist_pkey_102035  (cost=0.00..15.94 rows=487 width=0) (actual time=0.088..0.088 rows=487 loops=1)
+                     Index Cond: (member_id = 42)
+             Planning Time: 0.225 ms
+             Execution Time: 0.691 ms
+ Planning Time: 1.365 ms
+ Execution Time: 5.383 ms
+(16 rows)
+
+Time: 8.088 ms
+ Q-B : top 10 members by number of loans (parallel on all shards) 
+                                                                        QUERY PLAN                                                                        
+----------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=8053.61..8053.63 rows=10 width=12) (actual time=123.437..131.441 rows=10 loops=1)
+   ->  Sort  (cost=8053.61..8056.11 rows=1000 width=12) (actual time=123.434..131.434 rows=10 loops=1)
+         Sort Key: (count(*)) DESC
+         Sort Method: top-N heapsort  Memory: 25kB
+         ->  Finalize HashAggregate  (cost=8022.00..8032.00 rows=1000 width=12) (actual time=122.999..131.211 rows=1000 loops=1)
+               Group Key: member_id
+               Batches: 1  Memory Usage: 129kB
+               ->  Gather  (cost=7802.00..8012.00 rows=2000 width=12) (actual time=120.526..129.200 rows=3000 loops=1)
+                     Workers Planned: 2
+                     Workers Launched: 2
+                     ->  Partial HashAggregate  (cost=6802.00..6812.00 rows=1000 width=12) (actual time=113.725..114.032 rows=1000 loops=3)
+                           Group Key: member_id
+                           Batches: 1  Memory Usage: 129kB
+                           Worker 0:  Batches: 1  Memory Usage: 129kB
+                           Worker 1:  Batches: 1  Memory Usage: 129kB
+                           ->  Parallel Seq Scan on loan_single  (cost=0.00..5760.33 rows=208333 width=4) (actual time=0.018..38.319 rows=166667 loops=3)
+ Planning Time: 0.287 ms
+ Execution Time: 131.538 ms
+(18 rows)
+
+Time: 132.565 ms
+                                                                               QUERY PLAN                                                                               
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=2160.96..2160.99 rows=10 width=12) (actual time=143.209..143.212 rows=10 loops=1)
+   ->  Sort  (cost=2160.96..2410.96 rows=100000 width=12) (actual time=143.207..143.208 rows=10 loops=1)
+         Sort Key: remote_scan.c DESC
+         Sort Method: top-N heapsort  Memory: 25kB
+         ->  Custom Scan (Citus Adaptive)  (cost=0.00..0.00 rows=100000 width=12) (actual time=143.138..143.164 rows=320 loops=1)
+               Task Count: 32
+               Tuple data received from nodes: 3840 bytes
+               Tasks Shown: One of 32
+               ->  Task
+                     Tuple data received from node: 120 bytes
+                     Node: host=citus_worker2 port=5432 dbname=advdb
+                     ->  Limit  (cost=322.89..322.92 rows=10 width=12) (actual time=20.577..20.582 rows=10 loops=1)
+                           ->  Sort  (cost=322.89..322.96 rows=26 width=12) (actual time=20.575..20.578 rows=10 loops=1)
+                                 Sort Key: (count(*)) DESC
+                                 Sort Method: top-N heapsort  Memory: 25kB
+                                 ->  HashAggregate  (cost=322.07..322.33 rows=26 width=12) (actual time=20.513..20.524 rows=26 loops=1)
+                                       Group Key: member_id
+                                       Batches: 1  Memory Usage: 24kB
+                                       ->  Seq Scan on loan_dist_102017 loan_dist  (cost=0.00..257.38 rows=12938 width=4) (actual time=0.021..3.888 rows=12938 loops=1)
+                         Planning Time: 1.041 ms
+                         Execution Time: 20.779 ms
+ Planning Time: 1.568 ms
+ Execution Time: 143.240 ms
+(23 rows)
+
+Time: 158.083 ms
+ Q-C : loans per month (aggregation without the distribution key) 
+                                                                     QUERY PLAN                                                                      
+-----------------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize GroupAggregate  (cost=8843.71..8843.97 rows=1 width=16) (actual time=168.265..175.381 rows=1 loops=1)
+   Group Key: (date_trunc('month'::text, (borrowed_on)::timestamp with time zone))
+   ->  Gather Merge  (cost=8843.71..8843.95 rows=2 width=16) (actual time=168.254..175.371 rows=3 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         ->  Sort  (cost=7843.69..7843.69 rows=1 width=16) (actual time=162.388..162.390 rows=1 loops=3)
+               Sort Key: (date_trunc('month'::text, (borrowed_on)::timestamp with time zone))
+               Sort Method: quicksort  Memory: 25kB
+               Worker 0:  Sort Method: quicksort  Memory: 25kB
+               Worker 1:  Sort Method: quicksort  Memory: 25kB
+               ->  Partial HashAggregate  (cost=7843.66..7843.68 rows=1 width=16) (actual time=162.355..162.356 rows=1 loops=3)
+                     Group Key: date_trunc('month'::text, (borrowed_on)::timestamp with time zone)
+                     Batches: 1  Memory Usage: 24kB
+                     Worker 0:  Batches: 1  Memory Usage: 24kB
+                     Worker 1:  Batches: 1  Memory Usage: 24kB
+                     ->  Parallel Seq Scan on loan_single  (cost=0.00..6802.00 rows=208333 width=8) (actual time=0.098..115.180 rows=166667 loops=3)
+ Planning Time: 0.272 ms
+ Execution Time: 175.592 ms
+(18 rows)
+
+Time: 177.501 ms
+                                                                          QUERY PLAN                                                                          
+--------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=511.14..511.64 rows=200 width=16) (actual time=337.304..337.307 rows=1 loops=1)
+   Sort Key: remote_scan.m
+   Sort Method: quicksort  Memory: 25kB
+   ->  HashAggregate  (cost=500.00..503.50 rows=200 width=16) (actual time=337.292..337.296 rows=1 loops=1)
+         Group Key: remote_scan.m
+         Batches: 1  Memory Usage: 40kB
+         ->  Custom Scan (Citus Adaptive)  (cost=0.00..0.00 rows=100000 width=16) (actual time=336.861..336.872 rows=32 loops=1)
+               Task Count: 32
+               Tuple data received from nodes: 512 bytes
+               Tasks Shown: One of 32
+               ->  Task
+                     Tuple data received from node: 16 bytes
+                     Node: host=citus_worker2 port=5432 dbname=advdb
+                     ->  HashAggregate  (cost=457.82..457.83 rows=1 width=16) (actual time=158.713..158.715 rows=1 loops=1)
+                           Group Key: date_trunc('month'::text, (borrowed_on)::timestamp with time zone)
+                           Batches: 1  Memory Usage: 24kB
+                           ->  Seq Scan on loan_dist_102021 loan_dist  (cost=0.00..375.36 rows=16491 width=8) (actual time=0.026..125.648 rows=16491 loops=1)
+                         Planning Time: 0.908 ms
+                         Execution Time: 158.861 ms
+ Planning Time: 1.475 ms
+ Execution Time: 337.500 ms
+(21 rows)
+
+Time: 362.141 ms
