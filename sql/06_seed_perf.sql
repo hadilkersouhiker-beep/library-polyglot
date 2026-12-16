@@ -113,8 +113,8 @@ INSERT INTO loan(member_id, copy_id, borrowed_on, due_on, returned_on)
 SELECT m.a[1 + floor(random()*cardinality(m.a))::int],
        c.a[1 + floor(random()*cardinality(c.a))::int],
        d, d + 14, d + (random()*20)::int          -- all returned: respects the unique active-loan index
-FROM m, c, generate_series(1,500000),
-     LATERAL (SELECT DATE '2024-01-01' + (random()*600)::int AS d) x;
+FROM m, c, generate_series(1,500000) AS g,
+  LATERAL (SELECT DATE '2024-01-01' + (random()*600)::int + 0*g AS d) x;
      WITH m AS (SELECT array_agg(person_id) a FROM member),
      t AS (SELECT array_agg(title_id)  a FROM title)
 INSERT INTO reservation(member_id, title_id, reserved_on, expires_on, status)
@@ -122,8 +122,8 @@ SELECT m.a[1 + floor(random()*cardinality(m.a))::int],
        t.a[1 + floor(random()*cardinality(t.a))::int],
        d, d + 7,
        (ARRAY['pending','fulfilled','cancelled','expired'])[1 + floor(random()*4)::int]
-FROM m, t, generate_series(1,20000),
-     LATERAL (SELECT DATE '2024-01-01' + (random()*600)::int AS d) x
+FROM m, t, generate_series(1,20000) AS g,
+     LATERAL (SELECT DATE '2024-01-01' + (random()*600)::int + 0*g AS d) x
 ON CONFLICT DO NOTHING;
 
 ALTER TABLE loan ENABLE TRIGGER loan_audit;
