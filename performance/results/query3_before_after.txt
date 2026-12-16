@@ -1,0 +1,46 @@
+﻿======================================================================
+STEP 1: BEFORE TUNING (No GIN index on title.editions_formats)
+======================================================================
+                                                QUERY PLAN
+-----------------------------------------------------------------------------------------------------------
+ Seq Scan on title  (cost=0.00..277.00 rows=1200 width=85) (actual time=0.462..3.000 rows=2000.00 loops=1)
+   Filter: (editions_formats @> '{audiobook,hardcover}'::text[])
+   Rows Removed by Filter: 8000
+   Buffers: shared hit=159
+ Planning:
+   Buffers: shared hit=141 dirtied=1
+ Planning Time: 4.250 ms
+ Execution Time: 3.726 ms
+(8 rows)
+
+======================================================================
+STEP 2: CREATE GIN INDEX & UPDATE PLANNER STATISTICS
+======================================================================
+CREATE INDEX
+ANALYZE
+======================================================================
+STEP 3: AFTER TUNING (With GIN index on title.editions_formats)
+======================================================================
+                                                                   QUERY PLAN
+-------------------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on title  (cost=31.58..198.58 rows=1200 width=85) (actual time=0.329..0.739 rows=2000.00 loops=1)
+   Recheck Cond: (editions_formats @> '{audiobook,hardcover}'::text[])
+   Heap Blocks: exact=152
+   Buffers: shared hit=156
+   ->  Bitmap Index Scan on idx_title_editions_formats_gin  (cost=0.00..31.28 rows=1200 width=0) (actual time=0.268..0.269 rows=2000.00 loops=1)
+         Index Cond: (editions_formats @> '{audiobook,hardcover}'::text[])
+         Index Searches: 1
+         Buffers: shared hit=4
+ Planning:
+   Buffers: shared hit=37
+ Planning Time: 0.492 ms
+ Execution Time: 0.852 ms
+(12 rows)
+
+======================================================================
+STEP 4: STORAGE OVERHEAD & INDEX METADATA
+======================================================================
+ title_heap_size | gin_index_size | title_total_size | gin_pct_of_heap
+-----------------+----------------+------------------+-----------------
+ 1216 kB         | 72 kB          | 1864 kB          |            5.92
+(1 row)
