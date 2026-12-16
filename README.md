@@ -22,6 +22,15 @@ The project has two parts: **PostgreSQL** (relational core, `sql/` folder) and *
 | SQL | `sql/` | PostgreSQL 18 | `sql` |
 | NoSQL | `nosql/` | MongoDB 8 | `doc` |
 
+## Credentials
+
+| Service | User | Password | Database |
+|---|---|---|---|
+| PostgreSQL | student | student | advdb |
+| MongoDB | student | student | library_network |
+
+MongoDB authentication database: `admin`. These credentials are for local development only.
+
 ---
 
 
