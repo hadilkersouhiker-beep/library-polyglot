@@ -1,7 +1,10 @@
 # Library Network, Polyglot Persistence Capstone
 Advanced Databases (UEF11), Université Constantine 2
-
 PostgreSQL object-relational core + MongoDB (catalog) + performance study.
+
+## About the project
+This project is a management system for a network of libraries with several branches. It keeps track of books and their physical copies, members, loans and reservations.
+It is built on a PostgreSQL object-relational core (Component A), which enforces the business rules, handles concurrent borrowing safely and controls access to data. It is extended with a MongoDB book catalog (Component B) that stores descriptions, tags, topics and related books, linked to PostgreSQL by the ISBN. Finally, the performance of key queries is measured before and after indexing (Component C).
 
 ## Repository structure
 
