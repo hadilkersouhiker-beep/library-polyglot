@@ -183,7 +183,3 @@ docker compose -f bonus/docker-compose.citus.yml down -v
 ```
 Results are in `bonus/bonus_citus_results.txt`.
 
----
-
-## Git workflow
-`git pull` before work, work only in your own files, commit small, push.
