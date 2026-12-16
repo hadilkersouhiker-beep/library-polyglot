@@ -34,7 +34,7 @@ services:
       POSTGRES_PASSWORD: student
       POSTGRES_DB: advdb
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - pgdata:/var/lib/postgresql
       # Any .sql / .sh dropped in this folder runs ONCE on first startup.

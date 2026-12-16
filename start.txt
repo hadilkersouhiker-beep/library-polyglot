@@ -1,0 +1,3 @@
+docker compose --profile sql --profile doc down -v
+docker compose --profile sql --profile doc up -d --wait
+docker exec -it library-polyglot-postgres psql -U student -d advdb

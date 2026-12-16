@@ -1,7 +1,7 @@
 -- 01_schema.sql
 -- Schema: composite type, array, inheritance, 3NF tables, constraints
 
-CREATE TYPE address_t AS (street TEXT, city TEXT, zip TEXT);
+CREATE TYPE address_t AS (street TEXT, city TEXT, zip TEXT);--This creates a new data type that holds three values together. Think of a box with three compartments. Later, a column can have this type, just like a column can be INT or TEXT.
 
 CREATE TABLE branch (
   branch_id SERIAL PRIMARY KEY,

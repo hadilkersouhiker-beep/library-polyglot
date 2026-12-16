@@ -20,7 +20,6 @@ BEGIN
   SELECT title_id, status INTO v_title_id, v_status
   FROM copy WHERE copy_id = p_copy
   FOR UPDATE;                                 -- lock: other sessions wait
-
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Copy % does not exist', p_copy;
   END IF;
@@ -76,6 +75,10 @@ END;
 $$;
 
 -- Demo: two psql sessions
---   A: BEGIN; CALL borrow_copy(1,1);        (do not commit yet)
---   B: BEGIN; CALL borrow_copy(2,1);        (blocks)
+--   A: BEGIN; CALL borrow_copy(1, 2, 14);        (do not commit yet)
+--   B: BEGIN; CALL borrow_copy(1, 2, 14);       (blocks)
 --   A: COMMIT;   -> B fails: not available
+
+-- SELECT * FROM loan WHERE member_id = 1 AND copy_id = 3 ORDER BY loan_id DESC LIMIT 1;
+-- SELECT copy_id, status FROM copy WHERE copy_id = 3;
+-- SELECT * FROM reservation WHERE member_id = 1;
