@@ -3,6 +3,16 @@ Advanced Databases (UEF11), Université Constantine 2
 
 PostgreSQL object-relational core + MongoDB (catalog) + performance study.
 
+## Repository structure
+
+| Folder | Content |
+|---|---|
+| `sql/` | Schema, PL/pgSQL logic, borrow operation, views, security, seed |
+| `nosql/` | MongoDB design, seed, queries, justification, screenshots |
+| `performance/` | Tuning scripts and before/after results |
+| `bonus/` | Citus cluster, script and results |
+| `report/` | Report, ER schema, notes |
+
 
 ## Run (from a clean state)
 The project has two parts: **PostgreSQL** (relational core, `sql/` folder) and **MongoDB** (book catalog, `nosql/` folder). Both are linked through the book ISBN.
@@ -102,77 +112,78 @@ docker compose --profile sql up -d
 
 # MongoDB Setup and Execution
 
-Prerequisites
+1. Start MongoDB
 
-- Docker Desktop installed and running.
-- The professor's Docker Lab.
-- The "library-polyglot" project cloned from GitHub.
-
-1. Start the Docker Lab
-
-Open PowerShell inside the "advdb-lab" folder and run:
+From the "library-polyglot" project folder:
 ```bash
-docker compose --profile sql up -d
+docker compose --profile doc up -d
 ```
-Check that the containers are running:
+The files in `nosql/data/` are mounted as init scripts, so `seed.js` runs automatically the first time the container starts.
+
+2. Load the dataset manually (only if needed)
+
+The script uses "upsert", so it can be run again without creating duplicates.
 ```bash
-docker ps
+docker cp .\nosql\data\seed.js library-polyglot-mongo:/tmp/seed.js
+docker exec -it library-polyglot-mongo mongosh -u student -p student --authenticationDatabase admin --file /tmp/seed.js
 ```
-Make sure the "advdb-mongo" container is running.
-
-2. Load the MongoDB Dataset
-
-Open PowerShell inside the "library-polyglot" project folder.
-
-Copy the seed file into the MongoDB container:
-```bash
-docker cp .\nosql\data\seed.js advdb-mongo:/tmp/seed.js
-```
-Execute the seed file:
-```bash
-docker exec -it advdb-mongo mongosh -u student -p --authenticationDatabase admin --file /tmp/seed.js
-```
-Enter the password provided by the professor. "student"
-
-This script creates the "library_network" database, the "book_catalog" collection, and inserts 10,000 documents.
 
 3. Verify the Dataset
 
-Connect to MongoDB:
 ```bash
-docker exec -it advdb-mongo mongosh -u student -p --authenticationDatabase admin
+docker exec -it library-polyglot-mongo mongosh -u student -p student --authenticationDatabase admin
 ```
-Inside "mongosh", execute:
-```bash
+Inside "mongosh":
+```javascript
 use library_network
-show collections
-db.book_catalog.countDocuments()
+db.book_catalog.countDocuments()   // expected: 10000
+exit
 ```
-Expected document count: "10000".
 
 4. Execute MongoDB Queries
 
-Exit mongosh:
 ```bash
-exit
+docker cp .\nosql\queries\queries.js library-polyglot-mongo:/tmp/queries.js
+docker exec -it library-polyglot-mongo mongosh -u student -p student --authenticationDatabase admin --file /tmp/queries.js
 ```
-Copy the queries file:
+
+---
+
+# Performance and Tuning Study
+
+The scripts in `performance/sql/` are **not** run automatically. Start PostgreSQL first, then:
 ```bash
-docker cp .\nosql\queries\queries.js advdb-mongo:/tmp/queries.js
+docker cp .\performance\sql library-polyglot-postgres:/tmp/perf
+docker exec -it library-polyglot-postgres psql -U student -d advdb -f /tmp/perf/00_data_check.sql
+docker exec -it library-polyglot-postgres psql -U student -d advdb -f /tmp/perf/01_loan_performance.sql
+docker exec -it library-polyglot-postgres psql -U student -d advdb -f /tmp/perf/02_reservation_performance.sql
+docker exec -it library-polyglot-postgres psql -U student -d advdb -f /tmp/perf/03_array_gin_performance.sql
 ```
-Execute the queries:
+For a true "before" measure with scripts 01 and 03, start from a fresh database (`down -v`), because they keep their index.
+
+| Query | Index | Before | After | Speedup |
+|---|---|---:|---:|---:|
+| Q1: latest 20 loans of a member | B-tree `(member_id, borrowed_on DESC)` | 102.266 ms | 0.422 ms | ~242x |
+| Q2a: fulfilled reservations of a title | B-tree `(title_id, status)` | 1.946 ms | 0.353 ms | ~5.5x |
+| Q2b: pending reservations of a title | same | 0.240 ms | 0.029 ms | ~8x |
+| Q3: titles by format | GIN on `editions_formats` | 3.726 ms | 0.852 ms | ~4.4x |
+
+Full plans are in `performance/results/`. Times depend on the machine and cache.
+
+---
+
+# Bonus: Citus Distribution
+
+A separate cluster (1 coordinator + 2 workers, port 5434):
 ```bash
-docker exec -it advdb-mongo mongosh -u student -p --authenticationDatabase admin --file /tmp/queries.js
+docker compose -f bonus/docker-compose.citus.yml up -d
+docker cp .\bonus\04_bonus_citus.sql citus_coordinator:/tmp/04.sql
+docker exec -it citus_coordinator psql -U student -d advdb -f /tmp/04.sql
+docker compose -f bonus/docker-compose.citus.yml down -v
 ```
-Enter the password when prompted.
+Results are in `bonus/bonus_citus_results.txt`.
 
-The queries will execute and display their results in the terminal.
+---
 
-Notes:
-
-- Run the commands from the appropriate project folder.
-- The MongoDB container must be running before executing the commands.
-- The seed script uses "upsert", so it can be executed again without creating duplicate ISBN documents.
-- The database name is "library_network" and the collection name is "book_catalog".
 ## Git workflow
 `git pull` before work, work only in your own files, commit small, push.
