@@ -1,7 +1,7 @@
 const libraryDB = db.getSiblingDB("library_network");
 
 const categories = [
-    // Informatique 10
+    // Informatics (10)
     {
         name: "Databases",
         subtopics: ["SQL", "MongoDB", "Data Modeling"]
@@ -43,7 +43,7 @@ const categories = [
         subtopics: ["Sorting", "Searching"]
     },
 
-    // Bibliothèque générale 20
+    // General Library (10)
     {
         name: "Literature",
         subtopics: ["Novels", "Short Stories"]
@@ -86,12 +86,81 @@ const categories = [
     }
 ];
 
+const N = 10000;
+
+// Schema Validation
+
+const validator = {
+    $jsonSchema: {
+        bsonType: "object",
+        required: [
+            "isbn",
+            "description",
+            "tags",
+            "topics",
+            "relatedBooks"
+        ],
+        properties: {
+            isbn: {
+                bsonType: "string",
+                pattern: "^ISBN-[0-9]+$"
+            },
+            description: {
+                bsonType: "object",
+                required: ["short", "summary"],
+                properties: {
+                    short: { bsonType: "string" },
+                    summary: { bsonType: "string" }
+                }
+            },
+            tags: {
+                bsonType: "array",
+                minItems: 1,
+                items: { bsonType: "string" }
+            },
+            topics: {
+                bsonType: "array",
+                minItems: 1,
+                items: {
+                    bsonType: "object",
+                    required: ["name", "subtopics"],
+                    properties: {
+                        name: { bsonType: "string" },
+                        subtopics: {
+                            bsonType: "array",
+                            items: { bsonType: "string" }
+                        }
+                    }
+                }
+            },
+            relatedBooks: {
+                bsonType: "array",
+                items: { bsonType: "string" }
+            }
+        }
+    }
+};
+
+// Create collection or update its validator
+if (libraryDB.getCollectionNames().includes("book_catalog")) {
+    libraryDB.runCommand({
+        collMod: "book_catalog",
+        validator: validator,
+        validationLevel: "strict"
+    });
+} else {
+    libraryDB.createCollection("book_catalog", {
+        validator: validator
+    });
+}
+
 const operations = [];
 
-for (let i = 1; i <= 10000; i++) {
+for (let i = 1; i <= N; i++) {
 
-    // First 5000 Informatique
-    // Last 5000 Bibliothèque générale
+    // First 5000 Informatics
+    // Last 5000 General Library
+
     const categoryIndex = i <= 5000
         ? (i - 1) % 10
         : 10 + ((i - 5001) % 10);
@@ -124,8 +193,8 @@ for (let i = 1; i <= 10000; i++) {
         ],
 
         relatedBooks: [
-            "ISBN-" + (i === 10000 ? 1 : i + 1),
-            "ISBN-" + (i > 9998 ? i - 9998 : i + 2)
+            "ISBN-" + (i === N ? 1 : i + 1),
+            "ISBN-" + (i > N - 2 ? i - (N - 2) : i + 2)
         ]
     };
 
@@ -138,12 +207,30 @@ for (let i = 1; i <= 10000; i++) {
     });
 }
 
+
+const result = libraryDB.book_catalog.bulkWrite(operations);
+
+// Unique ISBN
 libraryDB.book_catalog.createIndex(
     { isbn: 1 },
     { unique: true }
 );
 
-const result = libraryDB.book_catalog.bulkWrite(operations);
+// Index for searching by tags
+libraryDB.book_catalog.createIndex({ tags: 1 });
+
+// Index for searching by topic name
+libraryDB.book_catalog.createIndex({ "topics.name": 1 });
+
+// Text search in descriptions and tags
+libraryDB.book_catalog.createIndex(
+    {
+        "description.short": "text",
+        "description.summary": "text",
+        tags: "text"
+    },
+    { name: "text_search" }
+);
 
 print("New documents: " + result.upsertedCount);
 print("Total documents: " +

@@ -5,6 +5,100 @@ PostgreSQL object-relational core + MongoDB (catalog) + performance study.
 
 
 ## Run (from a clean state)
+The project has two parts: **PostgreSQL** (relational core, `sql/` folder) and **MongoDB** (book catalog, `nosql/` folder). Both are linked through the book ISBN.
+
+| Part | Folder | Engine | Docker profile |
+|------|--------|--------|----------------|
+| SQL | `sql/` | PostgreSQL 18 | `sql` |
+| NoSQL | `nosql/` | MongoDB 8 | `doc` |
+
+---
+
+
+# PostgreSQL Setup and Execution
+
+Prerequisites
+
+- Docker Desktop installed and running.
+- The "library-polyglot" project cloned from GitHub.
+
+1. Start PostgreSQL
+
+Open PowerShell inside the "library-polyglot" project folder and run:
+```bash
+docker compose --profile sql up -d --wait
+```
+Check that the containers are running:
+```bash
+docker ps
+```
+Make sure the "library-polyglot-postgres" container is running.
+
+The scripts of the "sql" folder (`01_schema.sql` to `06_seed_perf.sql`) are executed automatically, in order, the first time the container starts. This creates the schema, the functions, the trigger, the views, the roles and inserts the test data (about 500,000 loans), so the first start can take a little time.
+
+2. Verify the Dataset
+
+Connect to PostgreSQL:
+```bash
+docker exec -it library-polyglot-postgres psql -U student -d advdb
+```
+Inside "psql", execute:
+```sql
+\dt
+SELECT count(*) FROM title;
+SELECT count(*) FROM loan;
+```
+Expected counts: "10000" titles and "500000" loans.
+
+3. Execute a Script Manually
+
+Exit psql:
+```sql
+\q
+```
+Copy the script into the container (example with the borrow procedure):
+```bash
+docker cp .\sql\03_borrow_copy.sql library-polyglot-postgres:/tmp/03_borrow_copy.sql
+```
+Execute it:
+```bash
+docker exec -it library-polyglot-postgres psql -U student -d advdb -f /tmp/03_borrow_copy.sql
+```
+### Quick tests
+
+Double booking protection (two `psql` sessions, see the demo at the end of `03_borrow_copy.sql`):
+```sql
+-- Session A
+BEGIN; CALL borrow_copy(1, 1);   -- do not commit yet
+-- Session B
+BEGIN; CALL borrow_copy(2, 1);   -- blocks, waiting for A
+-- Session A
+COMMIT;                          -- B now fails: Copy 1 is not available
+```
+
+Row-Level Security (a member only sees their own rows):
+```sql
+SET ROLE app_read;
+SET app.member_id = '1';
+SELECT * FROM loan;              -- only the loans of member 1
+RESET ROLE;
+```
+
+Audit trigger:
+```sql
+CALL borrow_copy(1, 2);
+SELECT * FROM audit_log ORDER BY audit_id DESC LIMIT 1;
+```
+Notes:
+
+- Run the commands from the project folder.
+- The PostgreSQL container must be running before executing the commands.
+- The scripts run only the first time. To start again from zero, delete the data and restart:
+```bash
+docker compose --profile sql down -v
+docker compose --profile sql up -d
+```
+- The database name is "advdb", the user is "student" and the password is "student".
 
 # MongoDB Setup and Execution
 
