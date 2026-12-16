@@ -1,6 +1,5 @@
 # Library Network, Polyglot Persistence Capstone
 Advanced Databases (UEF11), Université Constantine 2
-PostgreSQL object-relational core + MongoDB (catalog) + performance study.
 
 ## About the project
 This project is a management system for a network of libraries with several branches. It keeps track of books and their physical copies, members, loans and reservations.
