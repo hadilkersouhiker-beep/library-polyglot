@@ -1,5 +1,3 @@
-
-
 \echo 'QUERY 2: RESERVATION (search by title_id + status)'
 
 DROP INDEX IF EXISTS idx_reservation_title_status;
@@ -32,7 +30,7 @@ SELECT * FROM reservation WHERE title_id = :tid AND status = 'pending';
 
 \echo 'STEP 1: BEFORE TUNING (no index on title_id)'
 
-\echo '--- Q2a: status = fulfilled '
+\echo ' Q2a: status = fulfilled '
 EXPLAIN (ANALYZE, BUFFERS)
 SELECT reservation_id, member_id, reserved_on, expires_on, status
 FROM   reservation
